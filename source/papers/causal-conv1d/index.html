@@ -1,0 +1,396 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>从零设计因果一维卷积</title><style>*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:18px}body{margin:0;background:#f8f7f3;color:#202c2a;font:17px/1.9 system-ui,"Microsoft YaHei","PingFang SC",sans-serif}a{color:#165c65;text-underline-offset:4px}footer{max-width:820px;margin:auto}h1{font-size:clamp(30px,5vw,48px);line-height:1.23;margin:10px 0 16px}h2{font-size:25px;line-height:1.45;margin:38px 0 14px}h3{font-size:19px;margin:0 0 8px}p{margin:12px 0 18px}article{padding-top:14px;margin-bottom:56px}article+article{border-top:3px solid #b6c5bc;padding-top:36px}.partlabel{color:#23676c;font-size:13px;letter-spacing:.12em;font-weight:bold}.parttitle{font-size:32px;margin:8px 0 15px;line-height:1.35}.lead{font-size:19px;color:#3d5553}.quiz,.lab,.task,figure,.equation{background:white;border:1px solid #c7d5cf;border-radius:10px;padding:16px;margin:20px 0}.quiz{border-left:4px solid #d09b58}.task{border-left:4px solid #2f7772}.quiz p,.task p{margin:6px 0 10px}.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}.controls input{flex:1;min-width:100px}button,input,select{font:inherit;font-size:15px;padding:7px 11px;border:1px solid #9cb5ae;border-radius:6px;background:#fff;color:#1b3534}button{background:#21646a;color:white;cursor:pointer}button:disabled{opacity:.45;cursor:default}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #b16c28;outline-offset:3px}.feedback{font-weight:650;color:#23676c}details{margin:15px 0;background:#eef2ed;border-radius:6px;padding:10px 13px}summary{cursor:pointer;color:#285b5d;font-weight:650}details p{margin:10px 0}.equation{font-family:Consolas,monospace;white-space:pre-wrap;background:#e8f0eb;font-size:15px;overflow-wrap:anywhere}.code{margin:18px 0;border-radius:9px;overflow:hidden;background:#1c3032;color:#ecf4e9}.codebar{display:flex;justify-content:space-between;align-items:center;padding:7px 13px;background:#29494b;font-size:13px}.codebar button{font-size:12px;padding:4px 9px;background:#385b5c}pre{margin:0;padding:16px;overflow:auto;font:14px/1.65 Consolas,"SFMono-Regular",monospace}p code,td code{background:#e6eee9;padding:2px 4px;border-radius:4px;font: .9em Consolas,monospace;overflow-wrap:anywhere}.diagram-row{display:flex;align-items:center;gap:12px;margin:8px 0}.rowlabel{width:110px;flex-shrink:0;color:#506663;font-size:14px}.cells{display:flex;flex-wrap:wrap;gap:5px;flex:1}.cell{min-width:38px;text-align:center;padding:7px 8px;border:1px solid #c4d2cb;background:#f0f3ee;border-radius:5px;font:15px/1.5 Consolas,system-ui,sans-serif}.cell.on{background:#d5eae2;border-color:#4f8a7c;color:#154e43}.cell.grad{background:#f7e4cb;border-color:#c88c45;color:#79501d}.cell.muted{background:#f2f2f0;color:#767f7a;border-style:dashed}.flow{display:grid;justify-items:center;gap:5px}.flow div{background:#e6efeb;border:1px solid #aac5ba;padding:8px 16px;border-radius:6px;text-align:center;max-width:100%}.arrow{color:#286966}figcaption{font-size:14px;line-height:1.6;color:#526763;margin-top:12px}.tablewrap{overflow:auto;margin:15px 0}table{width:100%;border-collapse:collapse;background:white;font-size:15px}th,td{padding:10px;border-bottom:1px solid #d4ded5;text-align:left;vertical-align:top}th{background:#e5eee8}.bridge{padding:15px;border-left:4px solid #21646a;background:#e9f1eb}.navfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin:30px 0}footer{padding:20px 22px 40px;border-top:1px solid #c8d5cf;font-size:14px;color:#526763}.tilegrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;max-width:450px}.tilegrid span{text-align:center;padding:7px 0;font:13px Consolas,monospace;background:#eef1ed;border-radius:3px}.tilegrid span.sel{background:#cee8de;border:1px solid #589989}.tilegrid span.invalid{color:#9b9d98;background:#f5f5f2;border:1px dashed #c7c7c0}.tilegrid span.sel.invalid{background:#f6e0cc;border-color:#b68b65}.note{font-size:14px;color:#526763}.toplinks{display:flex;gap:16px;flex-wrap:wrap}@media(max-width:550px){body{font-size:16px}.parttitle{font-size:27px}h2{font-size:22px}.rowlabel{width:100%;flex-shrink:1}.diagram-row{flex-wrap:wrap;gap:3px}.cell{min-width:30px;font-size:13px;padding:5px}figure,.quiz,.lab,.task{padding:12px}.tilegrid span{font-size:11px}.lead{font-size:17px}}@media print{button,.controls,.toplinks{display:none}pre{white-space:pre-wrap}.code{background:white;color:black}.codebar{background:#eee;color:black}}
+.reader {
+  display:grid;
+  grid-template:"contents title" auto "contents article" auto / minmax(0,236px) minmax(0,820px);
+  column-gap:clamp(24px,3.3vw,48px);
+  width:min(1120px,calc(100% - 48px));
+  margin-inline:auto;
+}
+.article-header {grid-area:title;min-width:0;padding:28px 0 0}
+.article-header h1 {margin:0 0 12px;color:#153e40}
+.reader main {grid-area:article;min-width:0;padding:0 0 54px}
+.toc {
+  grid-area:contents;
+  position:sticky;
+  top:24px;
+  align-self:start;
+  max-height:calc(100vh - 48px);
+  margin-top:24px;
+  padding:6px 16px 10px 0;
+  border-right:1px solid #c8d5cf;
+  overflow-y:auto;
+}
+.toc h2 {margin:0 0 8px;font-size:17px;color:#153e40}
+.toc ol {margin:0;padding:0 3px 0 24px}
+.toc li {padding-left:2px}
+.toc li + li {margin-top:5px}
+.toc li::marker {color:#23676c;font-size:13px;font-weight:700}
+.toc a {
+  display:block;
+  padding:6px 8px;
+  border-radius:6px;
+  color:#165c65;
+  font-size:15px;
+  font-weight:650;
+  line-height:1.45;
+  text-decoration:none;
+}
+.toc a:hover {background:#e5eee8;text-decoration:underline}
+.toc a:focus-visible {outline-offset:-2px}
+.toc small {display:block;margin-top:3px;color:#506663;font-size:13px;font-weight:400}
+@media (max-width:880px) {
+  .reader {
+    grid-template:"title" auto "contents" auto "article" auto / minmax(0,1fr);
+    width:min(820px,calc(100% - 32px));
+  }
+  .article-header {padding-top:22px}
+  .toc {
+    position:static;
+    max-height:none;
+    padding:12px 9px;
+    margin:0 0 12px;
+    border:1px solid #c8d5cf;
+    border-radius:8px;
+  }
+  .toc h2 {margin-left:8px}
+  .reader main {padding-bottom:40px}
+}
+@media (min-width:520px) and (max-width:880px) {
+  .toc ol {display:grid;grid-template-columns:1fr 1fr;gap:5px 24px}
+  .toc li + li {margin-top:0}
+}
+@media (prefers-reduced-motion:reduce) {
+  html {scroll-behavior:auto}
+}
+@media print {
+  .reader {display:block;width:auto}
+  .toc {display:none}
+}
+</style></head><body>
+<div class="reader" id="top">
+  <header class="article-header"><h1>从零设计因果一维卷积</h1></header>
+  <nav class="toc" id="contents" aria-labelledby="contents-title">
+    <h2 id="contents-title">目录</h2>
+    <ol>
+      <li><a href="#part-1">从四个数字发明因果卷积<small>我能否不看公式，写出前向？</small></a></li>
+      <li><a href="#part-2">从一个乘法推导完整反向<small>我能否独立写出 dx、dw？</small></a></li>
+      <li><a href="#part-3">从 Python 循环到第一个 GPU 算子<small>我能否解释每个 Program 在算什么？</small></a></li>
+      <li><a href="#part-4">从一维 GPU 程序长成 FLA Forward<small>我能否由索引公式推到真实源码？</small></a></li>
+      <li><a href="#part-5">从梯度冲突推导 FLA Backward<small>我能否解释为什么要 Gather 和两阶段归约？</small></a></li>
+      <li><a href="#part-6">让算子进入真实框架：状态、变长与性能<small>我能否定位边界问题并提出可验证的优化？</small></a></li>
+    </ol>
+  </nav>
+  <main>
+<p class="lead">这不是一篇需要一次读完的源码说明书。想象 FLA 的 causal_conv1d 尚不存在：从四个数字开始，我们逐步设计它。每次只增加一个真正需要解决的问题。先预测，再看答案；先写简单代码，再读真实源码。</p><p>建议一次只学一篇：完成文末任务再进入下一篇。需要 Python 的基本循环知识；前三篇中的浏览器演示可离线使用，GPU 示例需要可用的 Triton 环境。</p>
+    <article id="part-1"><div class="partlabel">PART 01</div><h2 class="parttitle">从四个数字发明因果卷积</h2><p class="lead">你现在有一串按时间到来的数字。只允许使用已经出现的数字。我们要设计一个函数，让每个新数字带上一点过去的信息。</p><p>这一篇只需要会加法、乘法和一点 Python。暂时不用懂神经网络、GPU 或 Triton。读完你应该可以从空白文件写出卷积前向。</p><h2>1. 如果一个数字只看自己，会丢掉什么？</h2><p>假设四个时刻出现 2、1、4、3。处理第三个数字 4 时，过去的 2 和 1 也许有用。最直接的方案是把最近三个数相加：2+1+4=7。可是我们想允许不同位置有不同的重要性，于是让较旧的位置乘 1，中间乘 2，当前位置乘 3。这只是教学设定，实际权重由训练学习，不必递增。</p><figure><div class="diagram-row"><span class="rowlabel">时间</span><div class="cells"><span class="cell on">2</span><span class="cell on">1</span><span class="cell on">4</span><span class="cell muted">3</span></div></div><div class="diagram-row"><span class="rowlabel">乘数</span><div class="cells"><span class="cell on">×1</span><span class="cell on">×2</span><span class="cell on">×3</span><span class="cell muted">未来</span></div></div><div class="diagram-row"><span class="rowlabel">乘积</span><div class="cells"><span class="cell ">2</span><span class="cell ">2</span><span class="cell ">12</span><span class="cell muted">不读</span></div></div><figcaption>把三个乘积相加，得到第三个输出 16。右侧的 3 尚未参与。</figcaption></figure><p>我们刚刚发明了一种局部加权求和。给这三个乘数起名 <code>w=[1,2,3]</code>，叫作权重；给输入起名 <code>x</code>，给输出起名 <code>y</code>。三个位置组成的窗口宽度叫 <code>W=3</code>。</p><h2>2. 可是第一个数字没有历史怎么办？</h2><p>要让每个位置都产生一个输出，我们不能等历史凑够三个数才开始。先选一个明确规则：不存在的历史当作 0。把两个零放在左侧，而不是右侧。</p><div class="quiz" data-answer="6"><b>先预测，不看答案</b><p>第一格只看到 2，窗口为 [0,0,2]。输出是多少？</p><div class="controls"><input aria-label="你的答案" placeholder="输入你的预测"><button class="check">核对</button></div><p class="feedback" aria-live="polite"></p><details><summary>看推导与答案</summary><p>0×1+0×2+2×3=6。当前位置一直使用最后一个权重。</p></details></div><div class="lab" data-lab="window"><h3>跟着窗口走四步</h3><p>每次先自己算下一格，再点击“下一步”。绿色代表当前读取的窗口。</p><div class="visual"></div><div class="controls"><button data-action="prev">上一步</button><button data-action="next">下一步</button><button data-action="reset">重来</button></div></div><p>窗口每次向右移动一格，最后一格正好对准要计算的时刻。这就是因果性：改变未来输入不会改变已经算出的输出。左边加零叫 padding；同一组权重反复使用叫参数共享。</p><div class="quiz" data-answer="16"><b>先预测，不看答案</b><p>如果只把最后一个输入 3 改成 100，第三个输出 y[2] 是多少？</p><div class="controls"><input aria-label="你的答案" placeholder="输入你的预测"><button class="check">核对</button></div><p class="feedback" aria-live="polite"></p><details><summary>看推导与答案</summary><p>仍为 16。y[2] 的窗口只有 [2,1,4]，不包含 x[3]。</p></details></div><h2>3. 把手算写成 Python：先不要追求通用</h2><p>我们在纸上做了四次相同的计算，所以外层只需要一个循环。注意，p 是补零后的数组；p[0] 并不是 x[0]。</p><div class="code"><div class="codebar"><span>python</span><button class="copy">复制代码</button></div><pre><code>x = [2, 1, 4, 3]
+p = [0, 0] + x
+y = []
+for t in range(len(x)):
+    a = p[t] * 1
+    b = p[t+1] * 2
+    c = p[t+2] * 3
+    y.append(a+b+c)
+assert y == [6, 7, 16, 18]
+print(y)</code></pre></div><p>这段代码就是上面的三行乘积图，只是把窗口位置 t 变成循环变量。如果现在把窗口宽度改为 4，就得增加一个乘法并多补一个零。每次改变宽度都修改代码，不方便。我们需要让权重的数量决定循环次数。</p><h2>4. V1：让窗口宽度由权重决定</h2><div class="code"><div class="codebar"><span>python</span><button class="copy">复制代码</button></div><pre><code>def causal(x, w):
+    W = len(w)
+    p = [0] * (W-1) + x
+    y = []
+    for t in range(len(x)):
+        acc = 0
+        for k in range(W):
+            acc += p[t+k] * w[k]
+        y.append(acc)
+    return y
+assert causal([2,1,4,3], [1,2,3]) == [6,7,16,18]
+assert causal([2,1,4,3], [2]) == [4,2,8,6]</code></pre></div><p>外层 t 选择输出位置；内层 k 选择窗口中的乘数。为了以后不真的创建补零数组，我们换一种表达：当计算 y[t] 的第 k 个乘积时，真正的输入位置是 <code>s=t-W+1+k</code>。例如 t=2、k=0、W=3，s=0。负数位置意味着历史不足。</p><div class="equation">y[t] = Σ(k=0…W−1) w[k] · X(t−W+1+k)
+X(s) = x[s]（s ≥ 0），否则为 0</div><p>公式是刚才两层循环的简写，不是新的算法。深度学习库把这种不翻转权重的互相关也称为 Conv1d。</p><aside class="task"><b>现在合上答案，试着自己做</b><p>用 x=[1,2,3]、w=[2,1] 手算全部输出，再写出不创建 p 的 Python 版本。</p></aside><details><summary>练习参考</summary><p>输出 [1,4,7]。内层计算 s=t-W+1+k，仅当 s≥0 时累加 x[s]*w[k]。</p></details><h2>5. 这个算子在哪里用？</h2><p>在 FLA 的 Gated DeltaNet 中，Q/K/V 投影后的特征可以分别经过 ShortConvolution，做局部时间信息混合，然后进入 Gated Delta Rule。这里画的是概念路径，省略门控分支与融合后端。<a href="https://github.com/fla-org/flash-linear-attention/blob/de9f182aaa2cfcb6af854f76d9f831cd662d747a/fla/layers/gated_deltanet.py">查看固定版本 Gated DeltaNet</a>。</p><figure><div class="flow"><div>输入特征 → Q / K / V 投影</div><span class="arrow">↓</span><div>各路短卷积（本文的局部加权求和）</div><span class="arrow">↓</span><div>Gated Delta Rule（进一步的序列状态更新）</div></div><figcaption>短卷积不是整个线性注意力；它只负责其中一个局部操作。</figcaption></figure><p class="bridge">下一篇的问题：权重并不是手工写死的。训练时怎样知道每个权重该往哪个方向调整？我们需要从乘法重新发明反向传播。</p><div class="navfoot"><a href="#contents">返回目录</a><a href="#part-2">下一篇 →</a></div></article><article id="part-2"><div class="partlabel">PART 02</div><h2 class="parttitle">从一个乘法推导完整反向</h2><p class="lead">上一章我们得到了 y=[6,7,16,18]。现在先只研究一个乘法：如果输入或权重变了一点，输出会怎样变化？</p><h2>1. 不谈微积分，先做一次扰动实验</h2><p>设 x=2，w=3，则 y=6。固定 w，把 x 增加 0.1，y 变为 6.3；固定 x，把 w 增加 0.1，y 变为 6.2。输出的变化除以输入的变化，分别是 3 和 2。</p><figure><div class="diagram-row"><span class="rowlabel">原来</span><div class="cells"><span class="cell on">2</span><span class="cell ">×</span><span class="cell on">3</span><span class="cell ">= 6</span></div></div><div class="diagram-row"><span class="rowlabel">改变 x</span><div class="cells"><span class="cell grad">2.1</span><span class="cell ">×</span><span class="cell on">3</span><span class="cell grad">= 6.3</span></div></div><div class="diagram-row"><span class="rowlabel">改变 w</span><div class="cells"><span class="cell on">2</span><span class="cell ">×</span><span class="cell grad">3.1</span><span class="cell grad">= 6.2</span></div></div><figcaption>每次只改变一个变量。这就是偏导数的直观含义。</figcaption></figure><div class="equation">∂y/∂x = w     ∂y/∂w = x</div><p>如果后续还有一个计算 L=4y，那么 x 增加 0.1，会先让 y 增加 0.3，再让 L 增加 1.2。于是 L 对 x 的梯度是 12。先经过局部乘法，再乘上后续影响，这就是链式法则。</p><div class="quiz" data-answer="10"><b>先预测，不看答案</b><p>如果上游告诉你 ∂L/∂y=5，x=2、w=3，∂L/∂w 是多少？</p><div class="controls"><input aria-label="你的答案" placeholder="输入你的预测"><button class="check">核对</button></div><p class="feedback" aria-live="polite"></p><details><summary>看推导与答案</summary><p>5×x=10。上游梯度乘局部导数。</p></details></div><h2>2. 回到一个卷积窗口，三条路分别回传</h2><p>y[2]=2×1+1×2+4×3=16。假设后续给出的上游梯度 dy[2]=3，那么三个乘法都收到 3：相加不会改变每条支路的局部梯度。</p><div class="tablewrap"><table><thead><tr><th>乘法</th><th>给输入的贡献</th><th>给权重的贡献</th></tr></thead><tbody><tr><td>x[0]×w[0]</td><td>3×1=3</td><td>3×2=6</td></tr><tr><td>x[1]×w[1]</td><td>3×2=6</td><td>3×1=3</td></tr><tr><td>x[2]×w[2]</td><td>3×3=9</td><td>3×4=12</td></tr></tbody></table></div><p>表里的数是 y[2] 这一条支路的贡献，并不是最终梯度。x[1] 也在其他窗口中出现，所以还需要加上其他支路。</p><h2>3. 一个输入被用三次：为什么梯度要相加？</h2><p>选定一个损失 L=y[0]+2y[1]+3y[2]+4y[3]，所以 dy=[1,2,3,4]。这只是便于手算的标量目标，并不是实际模型的训练损失。若 x[1] 增加 0.1，它同时改变 y[1]、y[2]、y[3]；各变化对同一个 L 的影响自然相加。</p><div class="quiz" data-answer="16"><b>先预测，不看答案</b><p>x[1] 分别乘 3、2、1 进入 y[1]、y[2]、y[3]。最终 dx[1] 是多少？</p><div class="controls"><input aria-label="你的答案" placeholder="输入你的预测"><button class="check">核对</button></div><p class="feedback" aria-live="polite"></p><details><summary>看推导与答案</summary><p>2×3+3×2+4×1=16。</p></details></div><div class="lab" data-lab="grad"><h3>一次只揭开一笔梯度</h3><p>先选一个输入位置，预测它会收到哪些输出的梯度，然后逐笔累加。</p><div class="controls"><label>输入位置 <select class="choice"><option>0</option><option selected>1</option><option>2</option><option>3</option></select></label><button data-action="next">揭开一笔</button><button data-action="reset">重来</button></div><div class="visual"></div></div><p>其余位置完全同理。我们得到 dx=[10,16,17,12]。如果先从每个输出把贡献分发给输入，这叫 scatter；如果固定一个输入，找出所有使用它的输出，这叫 gather。两种遍历顺序都计算同一组梯度。</p><h2>4. 权重也被共享：dw 不是 dx</h2><p>现在固定 w[0]。它始终乘窗口最旧的输入。前两个窗口乘零，后两个窗口分别乘 2 和 1。因此 w[0] 的梯度为 1×0+2×0+3×2+4×1=10。</p><div class="tablewrap"><table><thead><tr><th>权重槽</th><th>y[0] 的贡献</th><th>y[1] 的贡献</th><th>y[2] 的贡献</th><th>y[3] 的贡献</th><th>总计</th></tr></thead><tbody><tr><td>w[0]</td><td>0</td><td>0</td><td>6</td><td>4</td><td>10</td></tr><tr><td>w[1]</td><td>0</td><td>4</td><td>3</td><td>16</td><td>23</td></tr><tr><td>w[2]</td><td>2</td><td>2</td><td>12</td><td>12</td><td>28</td></tr></tbody></table></div><div class="quiz" data-answer="10"><b>先预测，不看答案</b><p>如果每个输出还加了同一个偏置 b，db 是多少？</p><div class="controls"><input aria-label="你的答案" placeholder="输入你的预测"><button class="check">核对</button></div><p class="feedback" aria-live="polite"></p><details><summary>看推导与答案</summary><p>每个位置对 b 的局部导数都是 1，db=1+2+3+4=10。</p></details></div><h2>5. 先写容易想到的 scatter，再重排成 gather</h2><p>下面代码每次固定一个输出位置 t，再遍历它的窗口。对输入和权重分别累加。它是后面验证 GPU 实现的独立参考。</p><div class="code"><div class="codebar"><span>python</span><button class="copy">复制代码</button></div><pre><code>def backward_scatter(x, w, dy):
+    T, W = len(x), len(w)
+    dx, dw = [0]*T, [0]*W
+    for t in range(T):
+        for k in range(W):
+            s = t-W+1+k
+            if s &gt;= 0:
+                dx[s] += dy[t]*w[k]
+                dw[k] += dy[t]*x[s]
+    return dx, dw, sum(dy)
+assert backward_scatter([2,1,4,3],[1,2,3],[1,2,3,4]) == (
+    [10,16,17,12],[10,23,28],10)</code></pre></div><p>下一种写法先固定 s，再找出 t。由 s=t-W+1+k 移项得到 t=s+W-1-k。负偏移变成正偏移，不是反向需要读取未来输入，而是已存在的上游梯度。</p><div class="code"><div class="codebar"><span>python</span><button class="copy">复制代码</button></div><pre><code>def backward_gather(x, w, dy):
+    T, W = len(x), len(w)
+    dx, dw = [0]*T, [0]*W
+    for s in range(T):
+        for lag in range(W):
+            t = s+lag
+            k = W-1-lag
+            if t &lt; T:
+                dx[s] += dy[t]*w[k]
+                dw[k] += dy[t]*x[s]
+    return dx,dw,sum(dy)
+assert backward_gather([2,1,4,3],[1,2,3],[1,2,3,4]) == (
+    [10,16,17,12],[10,23,28],10)</code></pre></div><p>这里的关键是 dx[s] 只在自己的循环里被写入。后面并行化时，多个输出不会争抢同一个 dx 地址。但 dw 仍然有共享写入问题，我们到第五篇再处理。</p><h2>6. 用 PyTorch 检查，而不是相信自己的推导</h2><p>PyTorch 的自动求导会计算这些局部导数与链式法则。先给出单通道的张量：Conv1d 输入约定 [B,D,T]，B=1 表示一条序列，D=1 表示一个通道，T=4 表示四个时间位置。稍后会推广。</p><div class="code"><div class="codebar"><span>python</span><button class="copy">复制代码</button></div><pre><code>import torch
+import torch.nn.functional as F
+x = torch.tensor([2.,1.,4.,3.]).view(1,4,1).requires_grad_()
+w = torch.tensor([[1.,2.,3.]], requires_grad=True)
+b = torch.zeros(1, requires_grad=True)
+# F.conv1d expects [B,D,T] and [D,1,W].
+y = F.conv1d(F.pad(x.transpose(1,2),(w.shape[1]-1,0)),
+             w[:,None,:], b, groups=x.shape[-1]).transpose(1,2)
+dy = torch.tensor([1.,2.,3.,4.]).view_as(y)
+(y * dy).sum().backward()
+assert y.flatten().tolist() == [6,7,16,18]
+assert x.grad.flatten().tolist() == [10,16,17,12]
+assert w.grad.flatten().tolist() == [10,23,28]
+assert b.grad.item() == 10</code></pre></div><p><a href="https://docs.pytorch.org/docs/main/notes/autograd.html">PyTorch Autograd 机制</a>。可以把上面的 loss 改成 y.sum()，看看 dy 全部变为 1 时手算是否匹配。</p><aside class="task"><b>现在合上答案，试着自己做</b><p>不看代码，写出 dx[0] 和 dw[1] 的贡献列表；再用 scatter、gather 两种实现检查。</p></aside><details><summary>答案</summary><p>dx[0]=1×3+2×2+3×1=10；dw[1]=0+2×2+3×1+4×4=23。</p></details><p class="bridge">下一篇：Python 每次只算一个输出，但我们观察到不同输出不依赖其他输出。这提供了并行机会。怎样把它交给 GPU？</p><div class="navfoot"><a href="#contents">返回目录</a><a href="#part-3">下一篇 →</a></div></article><article id="part-3"><div class="partlabel">PART 03</div><h2 class="parttitle">从 Python 循环到第一个 GPU 算子</h2><p class="lead">先暂时忘记 FLA。Python 中的四次循环可否同时完成？每个 y[t] 只读取 x 和 w，不读取其他 y，所以可以独立计算。我们先学会把一组独立任务交给 GPU。</p><h2>1. 从最简单的任务开始：加 1</h2><p>假设 x=[2,1,4,3]，只想得到 [3,2,5,4]。串行做法是四次循环。把两个位置交给一组 GPU 工作，再把剩余两个交给另一组工作。这组工作的 Triton 名称是 Program，一个 Program 处理的一小块数据称为 Tile（这里是向量块）。</p><figure><div class="diagram-row"><span class="rowlabel">输入</span><div class="cells"><span class="cell on">2</span><span class="cell on">1</span><span class="cell grad">4</span><span class="cell grad">3</span></div></div><div class="diagram-row"><span class="rowlabel">负责</span><div class="cells"><span class="cell on">P0</span><span class="cell on">P0</span><span class="cell grad">P1</span><span class="cell grad">P1</span></div></div><div class="diagram-row"><span class="rowlabel">输出</span><div class="cells"><span class="cell on">3</span><span class="cell on">2</span><span class="cell grad">5</span><span class="cell grad">4</span></div></div><figcaption>两个 Program 可以独立进行。每个 Program 内部的元素由 GPU 线程协作处理，不等于一个 Program 就是一个线程。</figcaption></figure><p>如果每组大小是 2，那么第 0 组处理 0、1，第 1 组处理 2、3。组编号叫 pid，组内相对位置是 [0,1]，实际位置就是 pid×2+[0,1]。</p><div class="quiz" data-answer="8"><b>先预测，不看答案</b><p>每组大小为 4，pid=2 时，本组第一个位置是多少？</p><div class="controls"><input aria-label="你的答案" placeholder="输入你的预测"><button class="check">核对</button></div><p class="feedback" aria-live="polite"></p><details><summary>看推导与答案</summary><p>2×4=8，本组的索引为 [8,9,10,11]。</p></details></div><h2>2. V2：第一个 Triton 程序</h2><p><code>tl.program_id(0)</code> 取组编号，<code>tl.arange(0, BLOCK)</code> 一次产生组内索引，<code>tl.load</code> 读取指定地址，<code>tl.store</code> 写回。X、Y 是张量首地址。以下完整示例只处理一维、长度可整除的连续 FP32 向量。</p><div class="code"><div class="codebar"><span>python</span><button class="copy">复制代码</button></div><pre><code>import torch, triton
+import triton.language as tl
+
+@triton.jit
+def add_one(X, Y, BLOCK: tl.constexpr):
+    pid = tl.program_id(0)
+    t = pid * BLOCK + tl.arange(0, BLOCK)
+    v = tl.load(X + t)
+    tl.store(Y + t, v + 1)
+
+x = torch.tensor([2.,1.,4.,3.], device=&#x27;cuda&#x27;)
+y = torch.empty_like(x)
+add_one[(2,)](x, y, BLOCK=2)
+torch.testing.assert_close(y, x+1)</code></pre></div><p><code>[(2,)]</code> 是 launch grid：启动两个 Program。它只是任务数量，不指定物理 SM 或 warp 编号。GPU 如何安排线程由编译器和硬件决定。BLOCK 是编译期参数。教程示意使用小块，真实调优通常更大。<a href="https://triton-lang.org/main/getting-started/tutorials/01-vector-add.html">Triton 官方 Vector Addition</a>。</p><h2>3. 如果任务有 5 个元素呢？</h2><p>每组大小为 2，前两组正好覆盖 4 个位置，第三组索引为 [4,5]。第 5 号位置不存在！所以不能直接 load/store。我们给每个位置加一个布尔条件 <code>t&lt;T</code>，叫 mask。</p><figure><div class="diagram-row"><span class="rowlabel">位置</span><div class="cells"><span class="cell on">0</span><span class="cell on">1</span><span class="cell on">2</span><span class="cell on">3</span><span class="cell on">4</span><span class="cell muted">5</span></div></div><div class="diagram-row"><span class="rowlabel">Mask</span><div class="cells"><span class="cell on">True</span><span class="cell on">True</span><span class="cell on">True</span><span class="cell on">True</span><span class="cell on">True</span><span class="cell muted">False</span></div></div><figcaption>最后一个槽仍出现在向量索引中，但 mask 阻止访问无效地址。</figcaption></figure><p>现在把 Program 数改为向上取整 ceil(T/BLOCK)。遮住的 load 可以返回 0（other=0），遮住的 store 不写回。不要把无效地址先 load 再乘 0：访问本身必须受保护。</p><h2>4. V3：把加 1 换成卷积</h2><p>我们已经会生成一组输出索引 t。原来 Python 代码还有内层 k 循环：每个输出需要 W 次乘加。保留这个循环，只把 t 从一个数字换成向量。注意原来 padding 的负索引也需要 mask。</p><div class="code"><div class="codebar"><span>python</span><button class="copy">复制代码</button></div><pre><code># 独立脚本：单通道，连续一维 x/w，非空 FP32
+import torch, triton
+import triton.language as tl
+
+@triton.jit
+def conv_1d(X, Wt, Y, T: tl.constexpr,
+            W: tl.constexpr, BLOCK: tl.constexpr):
+    t = tl.program_id(0)*BLOCK + tl.arange(0, BLOCK)
+    acc = tl.zeros((BLOCK,), tl.float32)
+    for k in tl.static_range(W):
+        s = t-W+1+k
+        x = tl.load(X+s, (t&lt;T)&amp;(s&gt;=0)&amp;(s&lt;T), other=0).to(tl.float32)
+        w = tl.load(Wt+k).to(tl.float32)
+        acc += x*w
+    tl.store(Y+t, acc, t&lt;T)
+
+x = torch.tensor([2.,1.,4.,3.],device=&#x27;cuda&#x27;)
+w = torch.tensor([1.,2.,3.],device=&#x27;cuda&#x27;)
+y = torch.empty_like(x)
+conv_1d[(triton.cdiv(x.numel(),2),)](x,w,y,x.numel(),w.numel(),2)
+torch.testing.assert_close(y, torch.tensor([6.,7.,16.,18.],device=&#x27;cuda&#x27;))</code></pre></div><p>为什么循环不并行化到另一个 Program？一个 y[t] 的三个乘积需要加在一起。让同一个 Program 保持 acc 可以避免额外的跨 Program 归约。tl.static_range 让编译器可展开固定宽度的小循环。</p><div class="quiz" data-answer="0"><b>先预测，不看答案</b><p>Program 1 处理 t=[2,3]，第一次循环 k=0、W=3 时，s 的第一个值是多少？</p><div class="controls"><input aria-label="你的答案" placeholder="输入你的预测"><button class="check">核对</button></div><p class="feedback" aria-live="polite"></p><details><summary>看推导与答案</summary><p>s=[0,1]。跨 Tile 读的是原始 x，不是前一个 Program 的计算结果。</p></details></div><h2>5. V4：如果每个时间点有多个特征？</h2><p>真实模型每个 Token 通常不是一个数字，而是一个向量。假设每个位置有两个通道 d0、d1。我们只希望同一通道沿时间混合，不让 d0 与 d1 相加。于是给每个通道一套独立权重。</p><figure><div class="diagram-row"><span class="rowlabel">d0</span><div class="cells"><span class="cell on">2</span><span class="cell on">1</span><span class="cell on">4</span><span class="cell on">3</span></div></div><div class="diagram-row"><span class="rowlabel">d1</span><div class="cells"><span class="cell grad">1</span><span class="cell grad">3</span><span class="cell grad">2</span><span class="cell grad">5</span></div></div><div class="diagram-row"><span class="rowlabel">权重 d0</span><div class="cells"><span class="cell on">1</span><span class="cell on">2</span><span class="cell on">3</span></div></div><div class="diagram-row"><span class="rowlabel">权重 d1</span><div class="cells"><span class="cell grad">2</span><span class="cell grad">1</span><span class="cell grad">1</span></div></div><figcaption>这是逐通道（depthwise）卷积：通道之间没有求和。FLA 使用 [B,T,D] 的输入布局，权重 [D,W]。图为方便观察沿时间横排，并非物理布局。</figcaption></figure><p>现在一个输出不再只由 t 标识，而由 (t,d) 标识。如果内存按时间优先、通道连续排列，x[0,0] 的下一个元素是 x[0,1]，再下一个才是 x[1,0]。因此连续二维数组 [T,D] 的地址偏移为 t×D+d。</p><figure><div class="diagram-row"><span class="rowlabel">逻辑位置</span><div class="cells"><span class="cell on">(0,0)</span><span class="cell grad">(0,1)</span><span class="cell on">(1,0)</span><span class="cell grad">(1,1)</span></div></div><div class="diagram-row"><span class="rowlabel">内存偏移</span><div class="cells"><span class="cell ">0</span><span class="cell ">1</span><span class="cell ">2</span><span class="cell ">3</span></div></div><figcaption>D=2 时，时间增加 1 地址跳 2，通道增加 1 地址跳 1。</figcaption></figure><div class="quiz" data-answer="7"><b>先预测，不看答案</b><p>连续 [T, D]，D=3，x[2,1] 的元素偏移是多少？</p><div class="controls"><input aria-label="你的答案" placeholder="输入你的预测"><button class="check">核对</button></div><p class="feedback" aria-live="polite"></p><details><summary>看推导与答案</summary><p>2×3+1=7。若 dtype 为 FP32，字节偏移是 28。</p></details></div><p>于是把刚才的 1D Program 扩展成时间和通道两个方向。此时我们才有理由学习二维 Tile；下一篇将从这里逐步长成 FLA Forward。</p><aside class="task"><b>现在合上答案，试着自己做</b><p>写出 x=[2,1,4,3,5] 时 BLOCK=2 的所有 Program 索引，指出哪些 load/store 需要 mask；再尝试运行 V3。GPU 代码需要安装兼容的 PyTorch/Triton 环境，本次没有实机运行。</p></aside><div class="navfoot"><a href="#contents">返回目录</a><a href="#part-4">下一篇 →</a></div></article><article id="part-4"><div class="partlabel">PART 04</div><h2 class="parttitle">从一维 GPU 程序长成 FLA Forward</h2><p class="lead">上一篇已经知道每个输出由 (t,d) 决定。现在我们把多通道版本真正写出来，再去读 FLA。目标是读源码时，每个索引都有自己的来历。</p><h2>1. V5：把 Program 从一条线变成一块矩形</h2><p>如果 T=4、D=4，我们可以让一个 Program 负责 2 个时间位置和 2 个通道。时间块宽叫 BT，通道块宽叫 BD。由于两个方向都分块，Program 需要两个编号 i_t 与 i_d。</p><div class="lab" data-lab="tile"><h3>先选择一个 Program，再看它负责什么</h3><p>示意 T=5、D=5、BT=2、BD=2。灰色格为越界位置。</p><div class="controls"><label>通道块 <select class="choice"><option>0</option><option>1</option><option>2</option></select></label><label>时间块 <select class="choice2"><option>0</option><option>1</option><option>2</option></select></label></div><div class="visual"></div></div><div class="equation">o_t = i_t × BT + [0, …, BT−1]
+o_d = i_d × BD + [0, …, BD−1]</div><p>我们得到了两个向量，但是目标是一张二维地址表。例如 o_t=[2,3]，o_d=[0,1]，D=4。时间偏移为 [8,12]，通道偏移为 [0,1]。把前者竖起来、后者横过来，相加就得到全部组合。这就是广播。</p><div class="tablewrap"><table><thead><tr><th></th><th>d=0</th><th>d=1</th></tr></thead><tbody><tr><td>t=2</td><td>8+0=8</td><td>8+1=9</td></tr><tr><td>t=3</td><td>12+0=12</td><td>12+1=13</td></tr></tbody></table></div><p>对应代码 <code>o_t[:,None]*D + o_d[None,:]</code>，形状分别为 [BT,1]、[1,BD]，输出为 [BT,BD]。不是为了让公式更复杂，而是为了一次计算矩形内的所有地址。</p><div class="quiz" data-answer="1"><b>先预测，不看答案</b><p>T=5、D=5，BT=BD=2，i_t=i_d=2 的 Tile 有几个有效元素？</p><div class="controls"><input aria-label="你的答案" placeholder="输入你的预测"><button class="check">核对</button></div><p class="feedback" aria-live="polite"></p><details><summary>看推导与答案</summary><p>时间索引 [4,5]、通道索引 [4,5]，只有 (4,4) 合法。</p></details></div><h2>2. V6：完整二维 Forward（教学版）</h2><p>与 V3 的差别只有：t 变成二维索引的一侧，新增 d 和 batch；每个通道加载自己的权重。此时仍没有状态、激活或残差。下面可作为独立的 GPU 对拍脚本。</p><div class="code"><div class="codebar"><span>python</span><button class="copy">复制代码</button></div><pre><code>import torch, triton
+import triton.language as tl
+import torch.nn.functional as F
+
+@triton.jit
+def conv_tile(X, WT, Y, T: tl.constexpr, D: tl.constexpr,
+              W: tl.constexpr, BT: tl.constexpr, BD: tl.constexpr):
+    i_d, i_t, b = tl.program_id(0), tl.program_id(1), tl.program_id(2)
+    t = i_t*BT + tl.arange(0,BT)
+    d = i_d*BD + tl.arange(0,BD)
+    valid = (t&lt;T)[:,None] &amp; (d&lt;D)[None,:]
+    acc = tl.zeros((BT,BD), tl.float32)
+    for k in tl.static_range(W):
+        s = t-W+1+k
+        off = b*T*D + s[:,None]*D + d[None,:]
+        v = tl.load(X+off, valid &amp; (s&gt;=0)[:,None] &amp; (s&lt;T)[:,None], other=0).to(tl.float32)
+        w = tl.load(WT+d*W+k, d&lt;D, other=0).to(tl.float32)
+        acc += v*w[None,:]
+    tl.store(Y+b*T*D+t[:,None]*D+d[None,:],acc,valid)
+
+x = torch.randn(2,5,3,device=&#x27;cuda&#x27;)
+w = torch.randn(3,3,device=&#x27;cuda&#x27;)
+B,T,D = x.shape
+W = w.shape[1]
+y = torch.empty_like(x)
+BT,BD = 4,4
+conv_tile[(triton.cdiv(D,BD),triton.cdiv(T,BT),B)](x,w,y,T,D,W,BT,BD)
+ref = F.conv1d(F.pad(x.transpose(1,2),(W-1,0)),w[:,None,:],groups=D).transpose(1,2)
+torch.testing.assert_close(y,ref,atol=1e-5,rtol=1e-5)</code></pre></div><p>PyTorch 的 Conv1d 采用 [B,D,T] 与 [D,1,W]，因此我们转置输入、只在左边补零，并设置 groups=D，最后转回来。<a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv1d.html">官方 Conv1d 文档</a>。</p><h2>3. V7：为什么真实源码不是直接乘 D？</h2><p>假设实际存储 [T,2D]，只取每隔一个通道的视图 x[...,::2]。逻辑 D 变小了，但内存没有重新排列。真实通道之间相隔 2 个元素，时间之间相隔 2D 个元素。stride 就是某个轴增加一格，地址增加多少个元素。一般式：</p><div class="equation">offset = b × stride_n + t × stride_t + d × stride_d</div><p>这不是卷积步长（卷积 stride 是窗口移动的间隔），而是内存步幅。我们的 V6 假设连续，FLA 通用输入则读取实际 stride。输出、权重、残差和状态各有自己的布局约定，不能一概声称任意非连续张量都支持。</p><h2>4. 现在读真正的 Forward Kernel</h2><p>对照固定版本 <a href="https://github.com/fla-org/flash-linear-attention/blob/de9f182aaa2cfcb6af854f76d9f831cd662d747a/fla/modules/causal_conv1d/ops.py#L77-L147">固定源码 L77–147</a>，先只阅读无初态分支。下面是教学节选，省略指针转换与分支，不是独立可运行源码。</p><div class="code"><div class="codebar"><span>FLA 教学节选</span><button class="copy">复制代码</button></div><pre><code>i_d, i_t, i_b = tl.program_id(0), tl.program_id(1), tl.program_id(2)
+o_d = i_d * BD + tl.arange(0, BD)
+o_t = i_t.to(tl.int64) * BT + tl.arange(0, BT)
+o_w = tl.arange(0, BW) + W - BW
+# ... load b_w with mask ...
+for i_w in tl.static_range(-W + 1, 1):
+    o_x = o_t + i_w
+    # ... load b_yi, multiply selected weight and accumulate ...</code></pre></div><p>前三行与我们的 V6 相同。第四行为什么多一个 BW？Triton 的向量形状常需要 2 的幂，因此 W=3 时用 BW=4 容纳，o_w=[-1,0,1,2]，前一槽通过 mask 排除。</p><figure><div class="diagram-row"><span class="rowlabel">o_w</span><div class="cells"><span class="cell muted">-1</span><span class="cell on">0</span><span class="cell on">1</span><span class="cell on">2</span></div></div><div class="diagram-row"><span class="rowlabel">b_w</span><div class="cells"><span class="cell muted">0</span><span class="cell on">1</span><span class="cell on">2</span><span class="cell on">3</span></div></div><figcaption>把权重对齐到 BW 的右侧，o_w>=0 才读取。</figcaption></figure><p>源码把 k 改写为 i_w=k−W+1。因此枚举 i_w=-2,-1,0，直接得到输入位置 o_t+i_w。以 o_t=[2,3] 为例：</p><div class="tablewrap"><table><thead><tr><th>i_w</th><th>o_x</th><th>权重槽</th><th>输入值（主例）</th><th>累加后</th></tr></thead><tbody><tr><td>-2</td><td>[0,1]</td><td>0</td><td>[2,1]</td><td>[2,1]</td></tr><tr><td>-1</td><td>[1,2]</td><td>1</td><td>[1,4]</td><td>[4,9]</td></tr><tr><td>0</td><td>[2,3]</td><td>2</td><td>[4,3]</td><td>[16,18]</td></tr></tbody></table></div><p>源码先加载一块 [BD,BW] 权重，再按槽选择，例如 <code>tl.sum(b_w * (o_w == (i_w+W-1)),1)</code>，得到每个通道的一个系数。它不是在对所有权重做卷积求和；布尔选择使其他槽贡献为 0（有限值情况下）。每轮用该系数乘输入块并累加到 FP32 的 b_y。</p><h2>5. V8：为何还要加 Bias、SiLU、Residual？</h2><p>如果模型接下来本来就要做偏置、激活和残差加法，那么把它们放在同一个 Kernel 的末尾，可以减少中间张量写出再读回的机会。但收益需要实测；融合也可能增加资源占用。</p><figure><div class="flow"><div>FP32 卷积累加</div><span class="arrow">↓</span><div>加 bias（如果有）</div><span class="arrow">↓</span><div>SiLU：z × sigmoid(z)（如果开启）</div><span class="arrow">↓</span><div>加 residual（如果有）</div><span class="arrow">↓</span><div>按输出 dtype 写回</div></div><figcaption>固定提交通用 Forward 的融合顺序。</figcaption></figure><p>注意 residual 在激活之后，因此它的反向直接收到 dy，而不是乘 SiLU 导数。至此你已能阅读无状态 Forward 的主要计算路径。</p><aside class="task"><b>现在合上答案，试着自己做</b><p>从 V3 的代码开始，不看 V6，独立加入通道 d、二维 mask、批次 b。然后打开 FLA 固定源码，解释 o_w、o_x、b_y 的形状和作用。</p></aside><p class="bridge">下一篇：Forward 的 y 写入独立地址，容易并行；Backward 的 dw 则会被多个 Program 同时更新。我们要怎样解决这个新问题？</p><div class="navfoot"><a href="#contents">返回目录</a><a href="#part-5">下一篇 →</a></div></article><article id="part-5"><div class="partlabel">PART 05</div><h2 class="parttitle">从梯度冲突推导 FLA Backward</h2><p class="lead">先回忆第二篇的 scatter 和 gather：数学结果相同，遍历顺序不同。现在 GPU 把许多位置分给不同 Program，我们遇到了第一个真正的并行反向设计问题。</p><h2>1. Scatter 为什么可能发生写入冲突？</h2><p>如果 P0 负责 y[0]、y[1]，P1 负责 y[2]、y[3]，两组都可能给 x[1] 增加梯度。普通的读—加—写不是原子操作：两个 Program 可能同时读取旧值 0，分别写回 6 和 10，最终只保留其中一个。可以用 atomic add 解决正确性，但可能有争用。</p><figure><div class="flow"><div>P0 计算 x[1] 的贡献 6</div><span class="arrow">↓</span><div>P1 计算 x[1] 的贡献 10</div><span class="arrow">↓</span><div>目标地址 dx[1]：应得到 16</div></div><figcaption>普通覆盖写不能保证加和；图示的是冲突关系，不是执行时序。</figcaption></figure><h2>2. 重新分配工作：谁拥有一个 dx？</h2><p>让 P0 负责输入 x[0]、x[1]，P1 负责 x[2]、x[3]。这样每组只写自己的 dx。为了找到贡献，固定 s 后读 t=s+lag 的 dy；权重槽是 W−1−lag。和 Forward 一样，读跨 Tile 的数据无需等待其他 Program 算出 dx。</p><figure><div class="diagram-row"><span class="rowlabel">输入 s</span><div class="cells"><span class="cell on">0</span><span class="cell on">1</span><span class="cell grad">2</span><span class="cell grad">3</span></div></div><div class="diagram-row"><span class="rowlabel">dy 索引</span><div class="cells"><span class="cell muted">0</span><span class="cell on">1</span><span class="cell on">2</span><span class="cell on">3</span></div></div><div class="diagram-row"><span class="rowlabel">给 dx[1] 的贡献</span><div class="cells"><span class="cell muted">—</span><span class="cell on">2×3</span><span class="cell on">3×2</span><span class="cell on">4×1</span></div></div><figcaption>P0 计算 dx[1] 时读取右侧 dy[2]、dy[3]，最终仅写入自己的 dx[1]。</figcaption></figure><p>把第二篇的 Python gather 中的 s 换成向量，与 Forward 的代码差异其实很小：原来 s=t−lag，现在 t=s+lag，读取的数组从 x 变为 dy。</p><div class="code"><div class="codebar"><span>python</span><button class="copy">复制代码</button></div><pre><code># 独立脚本：只实现单通道 dx，暂不计算 dw/db
+import torch, triton
+import triton.language as tl
+@triton.jit
+def dx_kernel(DY, WT, DX, T: tl.constexpr,
+              W: tl.constexpr, BLOCK: tl.constexpr):
+    s = tl.program_id(0)*BLOCK + tl.arange(0,BLOCK)
+    acc = tl.zeros((BLOCK,),tl.float32)
+    for lag in tl.static_range(W):
+        t = s+lag
+        g = tl.load(DY+t, (s&lt;T)&amp;(t&lt;T), other=0).to(tl.float32)
+        w = tl.load(WT+W-1-lag).to(tl.float32)
+        acc += g*w
+    tl.store(DX+s,acc,s&lt;T)
+
+dy = torch.tensor([1.,2.,3.,4.],device=&#x27;cuda&#x27;)
+w = torch.tensor([1.,2.,3.],device=&#x27;cuda&#x27;)
+dx = torch.empty_like(dy)
+dx_kernel[(triton.cdiv(4,2),)](dy,w,dx,4,3,2)
+torch.testing.assert_close(dx,torch.tensor([10.,16.,17.,12.],device=&#x27;cuda&#x27;))</code></pre></div><h2>3. 但是每个 Program 都要写相同的 dw 怎么办？</h2><p>权重在所有时间位置共享，所以不能像 dx 那样让一个输入位置独占最终 dw。我们保留每个 Program 自己的部分和。以 BT=2 分块，按输入位置 s=0,1 和 s=2,3 分组。</p><div class="quiz" data-answer="10"><b>先预测，不看答案</b><p>对于 w[0]（lag=2），P0 的部分梯度是多少？</p><div class="controls"><input aria-label="你的答案" placeholder="输入你的预测"><button class="check">核对</button></div><p class="feedback" aria-live="polite"></p><details><summary>看推导与答案</summary><p>x[0]×dy[2]+x[1]×dy[3]=2×3+1×4=10。P1 对应的 t 超出范围，因此为 0。</p></details></div><div class="tablewrap"><table><thead><tr><th>输入块</th><th>w[0] 的部分和</th><th>w[1] 的部分和</th><th>w[2] 的部分和</th></tr></thead><tbody><tr><td>P0: s=0,1</td><td>2×3+1×4=10</td><td>2×2+1×3=7</td><td>2×1+1×2=4</td></tr><tr><td>P1: s=2,3</td><td>0</td><td>4×4=16</td><td>4×3+3×4=24</td></tr><tr><td>最终 dw</td><td>10</td><td>23</td><td>28</td></tr></tbody></table></div><p>我们先用 Python 模拟这次设计（即使没有 GPU 也可以验证）。它与 Part 2 的 gather 差别只是 dw 多一个块编号，最后再求和。</p><div class="code"><div class="codebar"><span>python</span><button class="copy">复制代码</button></div><pre><code>def partial_grad(x,w,dy,BT):
+    T,W=len(x),len(w)
+    P=(T+BT-1)//BT
+    dx=[0]*T
+    partial=[[0]*W for _ in range(P)]
+    db=[0]*P
+    for p in range(P):
+        for s in range(p*BT,min((p+1)*BT,T)):
+            db[p]+=dy[s]
+            for lag in range(W):
+                t=s+lag
+                k=W-1-lag
+                if t&lt;T:
+                    dx[s]+=dy[t]*w[k]
+                    partial[p][k]+=dy[t]*x[s]
+    dw=[sum(row[k] for row in partial) for k in range(W)]
+    return dx,dw,sum(db),partial
+assert partial_grad([2,1,4,3],[1,2,3],[1,2,3,4],2)==(
+    [10,16,17,12],[10,23,28],10,[[10,7,4],[0,16,24]])</code></pre></div><p>这就是 FLA 选择的两阶段归约。第一阶段每个 Program 写独立的 FP32 部分和；第二阶段再沿块轴 <code>sum(0)</code>。与原子累加相比，它增加临时缓冲和一次归约，但避免所有块竞争最终地址。性能取决于形状和硬件，不应提前断言一定更快。</p><h2>4. 把刚才的算法对应到 FLA 源码</h2><p>阅读 <a href="https://github.com/fla-org/flash-linear-attention/blob/de9f182aaa2cfcb6af854f76d9f831cd662d747a/fla/modules/causal_conv1d/ops.py#L202-L348">固定源码 L202–348</a>。无激活、无状态路径中，o_t 是当前输入的时间索引；o_dy 是需要收集的上游梯度索引；b_x 是输入块；b_dy 是上游梯度块。</p><div class="code"><div class="codebar"><span>FLA 教学节选</span><button class="copy">复制代码</button></div><pre><code># 教学节选：省略分支、mask、指针细节
+for i_w in tl.static_range(0, W):
+    o_dy = o_t + i_w
+    # ... load b_dy ...
+    b_wdy = b_dy * tl.sum(b_w * (o_w == (W - i_w - 1)), 1)
+    b_dw = tl.sum(b_dy * b_x, 0)
+    # ... store b_dw to dw_partial[i_tg, :, W-i_w-1] ...
+    b_dx += b_wdy</code></pre></div><p>这里 <code>b_dy*b_x</code> 的形状为 [BT,BD]。我们只想保留每个通道对一个权重槽的贡献，所以沿时间轴 0 求和，得到 [BD]。这与表里的 P0、P1 逐列计算完全对应。偏置只在 i_w=0 统计，避免每个窗口偏移重复计数。Python wrapper 中分配 [B×NT,D,W] 的缓冲，然后归约。等长 i_tg=b×NT+i_t；变长时用全局块编号。源码见 <a href="https://github.com/fla-org/flash-linear-attention/blob/de9f182aaa2cfcb6af854f76d9f831cd662d747a/fla/modules/causal_conv1d/ops.py#L711-L815">固定源码 L711–815</a>.</p><h2>5. 有 SiLU 时为什么还要重跑前向？</h2><p>如果 y=SiLU(z)+r，那么上游 dy 不是直接传给卷积，而是先经过 SiLU。记 g=dy×SiLU′(z)。第二篇的所有卷积公式只需要把 dy 换成 g 即可。残差 r 直接加到输出，所以 dr=dy。</p><div class="equation">σ(z)=1/(1+exp(−z))
+SiLU(z)=z·σ(z)
+SiLU′(z)=σ(z)·[1+z·(1−σ(z))]</div><p>但反向需要激活前的 z，而不是激活后的 y。FLA 固定提交在 activation 非空时重新执行一次不带激活、残差、末态输出的 Forward，得到 z，再在反向读取时计算局部导数。z 暂存为输入 dtype，因此低精度对拍还需要考虑这个舍入点。重算节省跨前后向长期保留 z 的空间，增加计算及临时读写。</p><figure><div class="flow"><div>保存原始 x、w 等输入</div><span class="arrow">↓</span><div>Backward 需要 z → 重新计算卷积与 bias</div><span class="arrow">↓</span><div>dy × SiLU′(z) 得 g</div><span class="arrow">↓</span><div>沿时间 gather 计算 dx、dw_partial、db_partial</div><span class="arrow">↓</span><div>归约参数梯度；若有 residual，dr=dy</div></div><figcaption>这一步是重计算与融合的具体取舍，而不是额外数学算法。</figcaption></figure><aside class="task"><b>现在合上答案，试着自己做</b><p>解释为什么 dx 不需要全局原子加法、dw 却需要归约。把 BT 改为 1 或 4，运行 partial_grad，确认最终结果不变。</p></aside><p class="bridge">下一篇：以上都假设整条序列已经在设备上。如果序列分两次到达、或者两个独立样本被拼进一个 Tensor，窗口应该怎么处理？</p><div class="navfoot"><a href="#contents">返回目录</a><a href="#part-6">下一篇 →</a></div></article><article id="part-6"><div class="partlabel">PART 06</div><h2 class="parttitle">让算子进入真实框架：状态、变长与性能</h2><p class="lead">最后我们解决实际框架中的三个问题：序列跨调用、独立序列打包、怎样证明优化真的有效。它们都建立在前五篇已经推导过的同一窗口公式上。</p><h2>1. V9：同一条序列分两次到达，如何补回历史？</h2><p>第一段 [2,1] 计算得到 [6,7]；第二段 [4,3] 如果重新补零，会得到 [12,17]，但正确的后两个输出应该是 [16,18]。差别来自第二段没有前两个原始输入。不要保存卷积后的 y，而要保存原始 x。</p><figure><div class="diagram-row"><span class="rowlabel">第一段</span><div class="cells"><span class="cell muted">0</span><span class="cell on">2</span><span class="cell on">1</span></div></div><div class="diagram-row"><span class="rowlabel">状态 ht</span><div class="cells"><span class="cell muted">0</span><span class="cell on">2</span><span class="cell on">1</span></div></div><div class="diagram-row"><span class="rowlabel">第二段首窗口</span><div class="cells"><span class="cell on">2</span><span class="cell on">1</span><span class="cell grad">4</span></div></div><figcaption>ht=[0,2,1] 传给下一段作为 h0，第二段首个输出 2×1+1×2+4×3=16。</figcaption></figure><p>数学上只需要 W−1 项历史，固定 FLA 通用实现保存 W 个槽，形状 [N,D,W]，N 是逻辑序列数。下一次卷积只读初态槽 1…W−1。末态保存拼接 h0+x 的最后 W 项，接口可复用末态作为下一次初态。</p><div class="quiz" data-answer="1"><b>先预测，不看答案</b><p>第一段 [2,1] 后接 [4,3]，最终 ht 的最旧槽是多少？</p><div class="controls"><input aria-label="你的答案" placeholder="输入你的预测"><button class="check">核对</button></div><p class="feedback" aria-live="polite"></p><details><summary>看推导与答案</summary><p>末态为 [1,4,3]，保留原始输入最后三项。</p></details></div><h2>2. 状态自己也是一个输出，因此也有梯度</h2><p>如果后续损失使用 ht，则 ht 的梯度 dht 必须沿复制关系回到原位置。选一个极短的例子：h0=[0,7,8]，x=[2]，w=[1,2,3]。y=29，ht=[7,8,2]。dy=1、dht=[10,20,30] 时，新输入既参加卷积又被复制进末态。</p><figure><div class="diagram-row"><span class="rowlabel">来源</span><div class="cells"><span class="cell on">h0[1]=7</span><span class="cell on">h0[2]=8</span><span class="cell grad">x[0]=2</span></div></div><div class="diagram-row"><span class="rowlabel">末态</span><div class="cells"><span class="cell on">ht[0]=7</span><span class="cell on">ht[1]=8</span><span class="cell grad">ht[2]=2</span></div></div><div class="diagram-row"><span class="rowlabel">复制梯度</span><div class="cells"><span class="cell on">10</span><span class="cell on">20</span><span class="cell grad">30</span></div></div><div class="diagram-row"><span class="rowlabel">卷积梯度</span><div class="cells"><span class="cell on">1</span><span class="cell on">2</span><span class="cell grad">3</span></div></div><div class="diagram-row"><span class="rowlabel">合计</span><div class="cells"><span class="cell on">11</span><span class="cell on">22</span><span class="cell grad">33</span></div></div><figcaption>dh0=[0,11,22]，dx=[33]。dw=[7,8,2]。非空序列 h0[0] 未参与输出。</figcaption></figure><p>主反向 Kernel 将 dht 中对应当前输入的部分加到 dx；独立的初态反向 Kernel 将剩余的 dht 贡献和卷积贡献加到 dh0。下一段的 dh0 就是上一段 ht 的上游梯度。如果对桥接状态 detach，前向值不变，跨段梯度却被截断。详见 <a href="https://github.com/fla-org/flash-linear-attention/blob/de9f182aaa2cfcb6af854f76d9f831cd662d747a/fla/modules/causal_conv1d/ops.py#L329-L348">固定源码 L329–348</a>、<a href="https://github.com/fla-org/flash-linear-attention/blob/de9f182aaa2cfcb6af854f76d9f831cd662d747a/fla/modules/causal_conv1d/ops.py#L440-L591">固定源码 L440–591</a>。</p><h2>3. 三种看起来一样的边界，其实完全不同</h2><div class="tablewrap"><table><thead><tr><th>输入形式</th><th>能否跨边界读取</th><th>后两个输出</th></tr></thead><tbody><tr><td>同一条序列、同次 Kernel 内两个 Tile</td><td>读原始 x</td><td>[16,18]</td></tr><tr><td>同一条序列、分两次调用</td><td>读上次 ht</td><td>[16,18]</td></tr><tr><td>两条独立序列打包</td><td>不可读另一条序列</td><td>[12,17]</td></tr></tbody></table></div><p>如果 [2,1] 和 [4,3] 是两个独立样本，即使内存上相邻，也不能读取对方。我们需要用元数据标明边界。cu_seqlens=[0,2,4] 表示第一条序列占全局 [0,2)，第二条占 [2,4)。每个 Program 要知道自己属于哪条序列以及序列内哪个块。</p><div class="lab" data-lab="state"><h3>同样的数据，选择边界语义</h3><div class="controls"><select class="choice" aria-label="边界语义"><option value="tile">同一次调用</option><option value="stream">同一序列分两段</option><option value="packed">两条独立序列</option></select></div><div class="visual"></div></div><p>如果长度为 [3,5]，BT=2，第一条需要两个时间块，第二条需要三个。chunk_indices=[(0,0),(0,1),(1,0),(1,1),(1,2)]。全局时间块编号先查表，得到逻辑序列编号 i_n 与局部块编号 i_t，再读取 bos、eos，将时间长度设为 eos−bos。这就是 FLA 的变长序列分支。</p><div class="quiz" data-answer="1"><b>先预测，不看答案</b><p>长度为 [3,5]，BT=2，最后一个全局块属于哪条序列？（从 0 编号）</p><div class="controls"><input aria-label="你的答案" placeholder="输入你的预测"><button class="check">核对</button></div><p class="feedback" aria-live="polite"></p><details><summary>看推导与答案</summary><p>最后一对是 (1,2)，其局部起点是 4，仅一个有效 token。</p></details></div><h2>4. 真正调用 FLA：用我们已经会手算的结果对拍</h2><p>以下保留原稿的固定版本底层 API。通用 Triton 训练路径由 ShortConvolution/causal_conv1d 包装后，经自定义 autograd Function 调用 fwd/bwd；其它注册后端或单步 step 路径可能不同。底层传入 weight，bias、residual 可显式传 None；反向 dht=None 表示末态没有上游梯度。新旧导入路径请以实际检出版本为准。</p><div class="code"><div class="codebar"><span>python</span><button class="copy">复制代码</button></div><pre><code>import torch
+
+# 当前本地检出版本
+from fla.modules.causal_conv1d.ops import causal_conv1d_fwd, causal_conv1d_bwd
+
+# 旧版本的导入路径
+# from fla.modules.conv.triton.ops import causal_conv1d_fwd, causal_conv1d_bwd
+
+x = torch.tensor([2., 1., 4., 3.], device=&quot;cuda&quot;).view(1, 4, 1)
+weight = torch.tensor([[1., 2., 3.]], device=&quot;cuda&quot;)
+dy = torch.tensor([1., 2., 3., 4.], device=&quot;cuda&quot;).view_as(x)
+bias = torch.zeros(1, device=&quot;cuda&quot;)
+
+y, ht = causal_conv1d_fwd(
+    x=x, weight=weight, bias=bias, residual=None,
+    output_final_state=True,
+)
+dx, dw, db, dr, dh0 = causal_conv1d_bwd(
+    x=x, dy=dy, dht=None, weight=weight, bias=bias,
+)
+print(y.flatten().tolist(), ht.flatten().tolist())
+print(dx.flatten().tolist(), dw.flatten().tolist(), db.tolist())</code></pre></div><div class="code"><div class="codebar"><span>python</span><button class="copy">复制代码</button></div><pre><code>import torch.nn.functional as F
+
+x_channels_first = x.transpose(1, 2)
+x_padded = F.pad(x_channels_first, (weight.shape[1] - 1, 0))
+ref = F.conv1d(x_padded, weight[:, None, :], bias, groups=x.shape[-1])
+torch.testing.assert_close(ref.transpose(1, 2), y)</code></pre></div><p>应得到 y=[6,7,16,18]、ht=[1,4,3]、dx=[10,16,17,12]、dw=[10,23,28]、db=[10]。这时请比较每一项，不仅仅看 loss。</p><details><summary>完整 CPU 独立参考（含状态、SiLU、中心差分）</summary><div class="code"><div class="codebar"><span>python</span><button class="copy">复制代码</button></div><pre><code>from math import exp, isclose
+
+
+def sigmoid(v):
+    if v &gt;= 0:
+        return 1.0 / (1.0 + exp(-v))
+    e = exp(v)
+    return e / (1.0 + e)
+
+
+def forward(x, w, b=None, residual=None, h0=None, silu=False):
+    # Single nonempty sequence and channel. Keep W physical state slots.
+    width = len(w)
+    residual = [0.0] * len(x) if residual is None else residual
+    inputs = ([0.0] * width if h0 is None else list(h0)) + list(x)
+    bias = 0.0 if b is None else b
+    z = [
+        bias + sum(w[k] * inputs[t + 1 + k] for k in range(width))
+        for t in range(len(x))
+    ]
+    y = [
+        (v * sigmoid(v) if silu else v) + residual[t]
+        for t, v in enumerate(z)
+    ]
+    return y, inputs[-width:], z
+
+
+def backward(x, w, dy, dht=None, b=None, residual=None, h0=None, silu=False):
+    width = len(w)
+    _, _, z = forward(x, w, b, residual, h0, silu)
+    inputs = ([0.0] * width if h0 is None else list(h0)) + list(x)
+    dinputs = [0.0] * len(inputs)
+    dw = [0.0] * width
+    db = 0.0
+
+    for t, upstream in enumerate(dy):
+        sig = sigmoid(z[t]) if silu else 1.0
+        g = upstream * sig * (1.0 + z[t] * (1.0 - sig))
+        db += g
+        for k, wk in enumerate(w):
+            i = t + 1 + k
+            dw[k] += g * inputs[i]
+            dinputs[i] += g * wk
+
+    if dht is not None:
+        for j, upstream in enumerate(dht):
+            dinputs[len(x) + j] += upstream
+
+    return (
+        dinputs[width:], dw, db if b is not None else None,
+        list(dy) if residual is not None else None,
+        dinputs[:width] if h0 is not None else None,
+    )
+
+
+if __name__ == &quot;__main__&quot;:
+    x, w, dy = [2, 1, 4, 3], [1, 2, 3], [1, 2, 3, 4]
+    assert forward(x, w)[:2] == ([6, 7, 16, 18], [1, 4, 3])
+    assert backward(x, w, dy)[2] is None
+    assert backward(x, w, dy, b=0.0) == ([10, 16, 17, 12], [10, 23, 28], 10, None, None)
+
+    left, bridge, _ = forward(x[:2], w)
+    right, end, _ = forward(x[2:], w, h0=bridge)
+    assert (left + right, end) == forward(x, w)[:2]
+
+    h0, dht = [0, 7, 8], [10, 20, 30]
+    assert forward([2], w, h0=h0)[:2] == ([29], [7, 8, 2])
+    assert backward([2], w, [1], dht=dht, b=0.0, h0=h0) == (
+        [33], [7, 8, 2], 1, None, [0, 11, 22],
+    )
+
+    short_x, small_w, dy = [0.2], [-0.1, 0.25, 0.4], [0.7]
+    b, r, history = 0.15, [0.1], [0.0, -0.3, 0.5]
+    gradients = backward(
+        short_x, small_w, dy, dht=dht, b=b, residual=r, h0=history, silu=True,
+    )
+
+    def objective(params):
+        x_arg, w_arg, bias_arg, r_arg, h_arg = params
+        y, ht, _ = forward(x_arg, w_arg, bias_arg[0], r_arg, h_arg, silu=True)
+        return sum(a * v for a, v in zip(dy, y)) + sum(a * v for a, v in zip(dht, ht))
+
+    eps = 1e-5
+    params = [short_x, small_w, [b], r, history]
+    expected = [gradients[0], gradients[1], [gradients[2]], gradients[3], gradients[4]]
+    for group, expected_group in enumerate(expected):
+        for i, answer in enumerate(expected_group):
+            plus = [list(values) for values in params]
+            minus = [list(values) for values in params]
+            plus[group][i] += eps
+            minus[group][i] -= eps
+            derivative = (objective(plus) - objective(minus)) / (2 * eps)
+            assert isclose(derivative, answer, abs_tol=1e-8)
+
+    print(&quot;CPU reference checks passed&quot;)</code></pre></div></details><h2>5. 为什么要专门测试边界？</h2><p>这里保留原稿的两个版本相关发现，不把它们推广成所有 FLA 版本的结论。</p><details><summary>固定提交：非默认 chunk_size</summary><p>原稿报告：底层 SiLU 重算复用了 chunk_indices，却未传递 chunk_size；自定义 Function backward 也有未传递分块大小的路径。对于打包长度 [65,2]，按 128 分块的第一条只有 (0,0)，若按 64 执行就覆盖不到局部位置 64。原稿使用确定性 NaN 填充复现。检查时必须同时核对实际后端、入口、块表和块大小。普通默认路径不能由此推定有问题。<a href="https://github.com/fla-org/flash-linear-attention/blob/de9f182aaa2cfcb6af854f76d9f831cd662d747a/fla/modules/causal_conv1d/ops.py#L745-L760">固定源码 L745–760</a>。</p></details><details><summary>固定提交：空序列状态第 0 槽</summary><p>原稿报告：同批存在非空序列时，cu_seqlens=[0,0,2] 的空序列前向可以把 h0=[9,7,8] 完整复制到 ht；数学上 dht=[10,20,30] 应原样回传，但通用反向第 0 槽为零，原稿观测 dh0=[0,20,30]。只有在这一槽确实参与损失并需要梯度时才暴露差异。新版未在 GPU 上重新复测。</p></details><p>原稿记录：RTX 4070 Laptop GPU、PyTorch 2.10.0+cu129、Triton 3.6.0，禁用可选后端分派；打包长度 [1,67]，D=5、W=3、FP32，含激活、残差、状态和非连续 x/dy 的七路输出与梯度最大绝对误差小于 2.4×10⁻⁶。这是原稿的实验记录，不是本次重写的实测。</p><h2>6. V10：性能优化从一个明确问题开始</h2><p>第五篇的部分梯度方案为何需要临时显存？每个时间块、每个通道、每个权重槽各保存一个 FP32 数。等长序列中 P=B×ceil(T/BT)，所以部分 dw 占 4×P×D×W 字节；有 bias 时部分 db 占 4×P×D 字节。假设 B=2,T=4096,D=4096,W=4,BT=64，那么 P=128，dw 缓冲为 8 MiB。若 BT 变成 32，块数加倍、缓冲也加倍。</p><div class="lab" data-lab="mem"><h3>改变一个参数，先预测后计算</h3><p>固定 B=2,T=4096,D=4096,W=4。BT 从 64 改到 32，部分 dw 会变多还是变少？</p><div class="controls"><label>BT <select class="choice"><option>32</option><option selected>64</option><option>128</option><option>256</option></select></label><button data-action="next">揭示计算</button></div><div class="visual"></div></div><p>这些是理论缓冲大小，不代表总峰值显存；实际还包括输入、输出、预激活重算、分配器等。前向主体每个有效位置和通道约 W 次乘加，粗略 FLOPs≈2BTokensDW（其中 BTokens=B×T，不是分块 BT）。边界和融合操作会改变实际指令数。</p><p>BT 越大不一定越好。更大的块可能减少归约空间和重复读，但 Program 数更少，寄存器压力可能更大。正确做法是先提出假设，再验证。对不同 T、D、W、dtype、BT、BD 做对拍，然后预热和同步计时。用 Profiler 分开观察卷积、重算、状态 Kernel 和 sum(0)。不要将逻辑读写字节直接等同于 HBM 实际流量。</p><div class="code"><div class="codebar"><span>python</span><button class="copy">复制代码</button></div><pre><code>import torch, triton
+import triton.testing
+from fla.modules.causal_conv1d.ops import causal_conv1d_fwd, causal_conv1d_bwd
+B,T,D,W = 2,4096,4096,4
+x = torch.randn(B,T,D,device=&#x27;cuda&#x27;,dtype=torch.bfloat16)
+w = torch.randn(D,W,device=&#x27;cuda&#x27;,dtype=x.dtype)
+dy = torch.randn_like(x)
+# 先单独做精度对拍，再计时；do_bench 会预热并重复测量。
+f = lambda: causal_conv1d_fwd(x=x,weight=w,bias=None,residual=None)
+b = lambda: causal_conv1d_bwd(x=x,dy=dy,dht=None,weight=w)
+for name, fn in [(&#x27;fwd&#x27;,f),(&#x27;bwd&#x27;,b)]:
+    fn(); torch.cuda.synchronize()
+    ms = triton.testing.do_bench(fn)
+    print(name, &#x27;ms=&#x27;,ms, &#x27;tokens/s=&#x27;,B*T/(ms/1000))</code></pre></div><p>这段基准仅提供计时骨架；先按前面的 CPU/PyTorch 参考完成正确性验证。若做 H200 与新芯片对比，需要记录软件版本、后端、dtype、形状、warmup、重复次数、误差及延迟分布。固定版本非默认 chunk_size 问题尚未确认修复前，不要直接使用有风险的路径调优。</p><h2>7. 把知识迁移到更复杂的算子</h2><p>如果要在 Context Parallelism 中切分同一序列，卷积的数学依赖只需要左侧 W−1 个历史输入，反向则要把边界贡献正确归还给输入拥有者。实际跨设备通信、同步和参数归约需要另外设计与验证；本文并未声称 FLA 已实现某种 CP 方案。单 Token 推理可用滚动缓存，训练则需要完整反向、状态梯度和批量并行，两者不能使用同一性能结论。</p><aside class="task"><b>现在合上答案，试着自己做</b><p>独立完成一个算子项目：先写 CPU Forward 和 scatter Backward，再写最小 Triton Forward/dx，对拍后加 dw_partial；最后任选状态或变长场景扩展。记录每次代码变化解决了哪个实际问题。</p></aside><p>你真正掌握的不是若干变量名，而是从计算依赖选择并行划分、从写入冲突设计归约、从边界语义设计状态和 mask 的方法。</p><div class="navfoot"><a href="#contents">返回目录</a></div></article>
+  </main>
+</div>
+<footer><p class="note">参考与范围：<a href="https://github.com/fla-org/flash-linear-attention/tree/de9f182aaa2cfcb6af854f76d9f831cd662d747a">FLA 固定提交</a> · <a href="https://triton-lang.org/main/getting-started/tutorials/">Triton 教程</a> · <a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv1d.html">PyTorch Conv1d</a> · <a href="https://docs.pytorch.org/docs/main/notes/autograd.html">Autograd</a>。本教程为独立教学重构，教学代码不等于生产实现；GPU 示例与性能需在目标设备运行验证。</p></footer><script>document.querySelectorAll('.quiz').forEach(q=>{let input=q.querySelector('input'),f=q.querySelector('.feedback');function check(){let v=input.value.trim();if(!v){f.textContent='先写下你的预测。';return}if(v===q.dataset.answer){f.textContent='正确！试着用自己的话解释原因。';}else{f.textContent='还不一致。再算一次，或展开推导查看差别。';}}q.querySelector('.check').onclick=check;input.addEventListener('keydown',e=>{if(e.key==='Enter')check()})});
+document.querySelectorAll('.copy').forEach(b=>b.onclick=async()=>{let v=b.closest('.code').querySelector('code').textContent;try{await navigator.clipboard.writeText(v);b.textContent='已复制'}catch(e){let r=document.createRange();r.selectNodeContents(b.closest('.code').querySelector('code'));let s=window.getSelection();s.removeAllRanges();s.addRange(r);b.textContent='已选中，请按 Ctrl+C'}});
+function row(label,values,classes=[]){return `<div class="diagram-row"><span class="rowlabel">${label}</span><div class="cells">${values.map((v,i)=>`<span class="cell ${classes[i]||''}">${v}</span>`).join('')}</div></div>`}
+document.querySelectorAll('.lab').forEach(l=>{let n=0,shown=false,v=l.querySelector('.visual'),choice=l.querySelector('.choice'),choice2=l.querySelector('.choice2'),type=l.dataset.lab;function render(){if(type==='window'){let x=[0,0,2,1,4,3],w=[1,2,3],y=[6,7,16,18],win=x.slice(n,n+3);v.innerHTML=row('输入',x,x.map((_,i)=>i>=n&&i<n+3?'on':'muted'))+row('窗口',win,['on','on','on'])+row('权重',w)+row('乘积',win.map((a,i)=>a*w[i]))+row('已算输出',y.map((a,i)=>i<=n?a:'?'),y.map((_,i)=>i===n?'on':'muted'))+`<p>第 ${n+1}/4 步：${win.map((a,i)=>a+'×'+w[i]).join(' + ')} = ${y[n]}</p>`;l.querySelector('[data-action=prev]').disabled=n===0;l.querySelector('[data-action=next]').disabled=n===3;}else if(type==='grad'){let s=+choice.value,edges=Array.from({length:Math.min(3,4-s)},(_,i)=>({t:s+i,w:3-i,g:s+i+1}));n=Math.min(n,edges.length);let e=edges.slice(0,n);v.innerHTML=row('dy 位置',edges.map(a=>'dy['+a.t+']'))+row('贡献',edges.map((a,i)=>i<n?`${a.g}×${a.w}=${a.g*a.w}`:'?'),edges.map((_,i)=>i<n?'grad':'muted'))+`<p>当前累加：${e.reduce((a,b)=>a+b.g*b.w,0)}（${n}/${edges.length} 笔）</p>`;l.querySelector('[data-action=next]').disabled=n===edges.length;}else if(type==='tile'){let d=+choice.value,t=+choice2.value,html='<div class="tilegrid"><span>t/d</span>'+Array.from({length:6},(_,i)=>`<span>${i}</span>`).join('');for(let i=0;i<6;i++){html+=`<span>${i}</span>`;for(let j=0;j<6;j++){let sel=Math.floor(i/2)===t&&Math.floor(j/2)===d,invalid=i>=5||j>=5;html+=`<span class="${sel?'sel':''} ${invalid?'invalid':''}">${invalid?'×':i*5+j}</span>`}}v.innerHTML=html+'</div>'+`<p>o_t=[${2*t},${2*t+1}]，o_d=[${2*d},${2*d+1}]；有效元素数 ${Math.min(2,5-2*t)*Math.min(2,5-2*d)}。</p>`;}else if(type==='state'){let c=choice.value,packed=c==='packed';v.innerHTML=row('数据',[2,1,4,3],['on','on','grad','grad'])+row('第二段首窗口',packed?[0,0,4]:[2,1,4],packed?['muted','muted','grad']:['on','on','grad'])+row('后两个输出',packed?[12,17]:[16,18])+`<p>${c==='tile'?'读取同一次调用里的 x。':c==='stream'?'传递 ht=[0,2,1]，从状态找回历史。':'新的逻辑序列：左侧补零，不允许读取上一条。'}</p>`;}else if(type==='mem'){let bt=+choice.value,p=2*Math.ceil(4096/bt),m=4*p*4096*4/1048576;v.innerHTML=shown?`<p>P=2×ceil(4096/${bt})=${p}；dw 部分和 = 4×${p}×4096×4 = <b>${m} MiB</b>；db 部分和 = ${m/4} MiB。</p>`:'<p>先预测结果，再点击揭示计算。</p>';}}l.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{let a=b.dataset.action;if(a==='reset'){n=0;shown=false}else if(a==='next'){if(type==='window')n=Math.min(3,n+1);else n++;shown=true}else if(a==='prev')n=Math.max(0,n-1);render()});[choice,choice2].filter(Boolean).forEach(c=>c.onchange=()=>{n=0;shown=false;render()});render()});</script></body></html>
